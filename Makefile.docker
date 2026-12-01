@@ -48,6 +48,15 @@ BUILD_REPO_URL ?= https://github.com/$(IMAGE).git
 BUILD_DOCKERFILE ?= Dockerfile
 BUILD_PUSH_SECRET ?= buildkit-push
 
+# The cluster build script is shared: it lives in bborbe/coding and is fetched at
+# build time, so a change to it is one PR there instead of one PR in every repo.
+# Only build-cluster.sh and build-job.yaml are fetched; cluster-alias.sh stays
+# vendored (the parse-time BUILD_TARGET probe sources it) and is copied into the
+# fetch dir, so the probe and the build can never resolve different aliases.
+BUILD_SCRIPTS_URL ?= https://raw.githubusercontent.com/bborbe/coding/master/hack
+BUILD_SCRIPTS_DIR ?= $(CURDIR)/.build-scripts
+PUSH ?= true
+
 # What the Job clones. VERSION cannot serve: it defaults to the newest tag
 # repo-wide, so a build from a branch or an untagged tree would ask the Job to
 # clone a ref that does not exist. BUILD_REF keeps the real ref and is
@@ -82,7 +91,7 @@ endif
 # is evaluated at PARSE time, before any target, because a recipe-line guard runs too
 # late: check-version-tag, upload and clean render the same values and would already
 # have run. Any shell-active character in any of them refuses the whole invocation.
-BUILD_VALUES = $(BUILD_TARGET)$(BUILD_NAMESPACE)$(BUILD_REPO_URL)$(BUILD_REF)$(BUILD_TAG)$(BRANCH)$(BUILD_DOCKERFILE)$(DOCKER_REGISTRY)$(IMAGE)$(BUILD_PUSH_SECRET)$(BUILD_TIMEOUT)
+BUILD_VALUES = $(BUILD_TARGET)$(BUILD_NAMESPACE)$(BUILD_REPO_URL)$(BUILD_REF)$(BUILD_TAG)$(BRANCH)$(BUILD_DOCKERFILE)$(DOCKER_REGISTRY)$(IMAGE)$(BUILD_PUSH_SECRET)$(BUILD_TIMEOUT)$(BUILD_SCRIPTS_URL)$(BUILD_SCRIPTS_DIR)
 SHELL_ACTIVE := ' " $$ ` \ ( ) ; & | < > ! *
 # Scoped to the goals that render these values. BUILD_REF and BRANCH default to the
 # current branch name, and an ordinary refname may legally contain '(' or '!', so an
@@ -111,6 +120,12 @@ ifeq ($(BUILD_TARGET),local)
 	-t "$(DOCKER_REGISTRY)/$(IMAGE):$(BUILD_TAG)" \
 	-f "$(BUILD_DOCKERFILE)" .
 else
+	@mkdir -p $(BUILD_SCRIPTS_DIR)
+	@curl -fsSL --retry 3 -H 'Cache-Control: no-cache' -o $(BUILD_SCRIPTS_DIR)/build-cluster.sh $(BUILD_SCRIPTS_URL)/build-cluster.sh
+	@curl -fsSL --retry 3 -H 'Cache-Control: no-cache' -o $(BUILD_SCRIPTS_DIR)/build-job.yaml $(BUILD_SCRIPTS_URL)/build-job.yaml
+	@cp hack/cluster-alias.sh $(BUILD_SCRIPTS_DIR)/
+	@chmod +x $(BUILD_SCRIPTS_DIR)/build-cluster.sh
+	@if command -v sha256sum >/dev/null 2>&1; then sha256sum $(BUILD_SCRIPTS_DIR)/build-cluster.sh; else shasum -a 256 $(BUILD_SCRIPTS_DIR)/build-cluster.sh; fi
 	BUILD_TARGET='$(BUILD_TARGET)' \
 	NAMESPACE='$(BUILD_NAMESPACE)' \
 	REPO_URL='$(BUILD_REPO_URL)' \
@@ -119,10 +134,10 @@ else
 	DOCKERFILE='$(BUILD_DOCKERFILE)' \
 	IMAGE='$(DOCKER_REGISTRY)/$(IMAGE)' \
 	DOCKER_REGISTRY='$(DOCKER_REGISTRY)' \
-	PUSH='true' \
+	PUSH='$(PUSH)' \
 	PUSH_SECRET='$(BUILD_PUSH_SECRET)' \
 	TIMEOUT='$(BUILD_TIMEOUT)' \
-	hack/build-cluster.sh
+	$(BUILD_SCRIPTS_DIR)/build-cluster.sh
 endif
 
 # A remote target pushes from inside the cluster and never loads the image on

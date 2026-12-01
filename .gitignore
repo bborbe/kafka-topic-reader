@@ -13,3 +13,4 @@
 /.dark-factory.log
 /prompts/log
 /specs/log
+/.build-scripts
