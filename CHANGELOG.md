@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- chore: delete the dead vendored `hack/build-job.yaml` (the cluster build fetches `build-job.yaml` from `bborbe/coding/master/hack`), and correct the `Makefile.docker` comment that still named the vendored path.
+
 ## v1.10.3
 
 - chore: update go module dependencies

@@ -1,6 +1,6 @@
 # BUILD_TARGET selects where `make build` runs. `local` uses the local Docker
 # daemon; any other value must name a cluster alias (sun / nukedev / nukeprod)
-# and builds inside that cluster as a Job rendered from hack/build-job.yaml.
+# and builds inside that cluster as a Job rendered from the fetched build-job.yaml.
 #
 # When BUILD_TARGET is unset it is resolved automatically: a bounded
 # `kubectl get --raw /readyz` through hack/cluster-alias.sh decides between sun
